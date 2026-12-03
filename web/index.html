@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent-Pouch | 무서버 P2P AI 비서 우체통</title>
+  <!-- Nostr-tools (브라우저 번들) 및 qrcode-generator CDN -->
+  <script src="https://unpkg.com/nostr-tools@2.7.2/lib/nostr.bundle.js"></script>
+  <script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e5e7eb;
+      --accent: #ecfdf5;
+      --accent-text: #065f46;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "NanumGothic", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px;
+      text-align: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    main {
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 820px) {
+      main { grid-template-columns: 1fr 1fr; }
+      .full-width { grid-column: 1 / -1; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.12rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin: 10px 0 4px;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.94rem;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 74px; }
+    button {
+      margin-top: 12px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #eef2ff;
+      color: #1e40af;
+    }
+    button.secondary:hover { background: #e0e7ff; }
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 14px;
+      padding: 14px;
+      background: #fafafa;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+    #qrcode { margin-bottom: 10px; }
+    .mono-box {
+      width: 100%;
+      background: #f3f4f6;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      word-break: break-all;
+      white-space: pre-wrap;
+      margin-top: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    .msg-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+      background: #fcfcfd;
+    }
+    .msg-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .contact-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 8px;
+      font-size: 0.9rem;
+    }
+    .status-text {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📮 Agent-Pouch (무서버 P2P AI 비서 우체통)</h1>
+    <p>즉각적인 답장 압박 없이, 내 AI 비서가 안전하게 소식을 주고받는 비동기 우체통</p>
+  </header>
+
+  <main>
+    <!-- 1. 내 명함 생성 및 QR 출력 -->
+    <section class="card">
+      <h2>1. 내 우체통 명함 만들기 <span class="badge">로컬 저장</span></h2>
+      <label for="myName">이름 또는 별명</label>
+      <input id="myName" placeholder="예: 김철수" />
+
+      <label for="myBio">한 줄 소개</label>
+      <input id="myBio" placeholder="예: 저녁 7시에 소식을 모아봅니다." />
+
+      <label for="mySchedule">선호 브리핑 시간</label>
+      <input id="mySchedule" placeholder="예: 매일 저녁 7시" />
+
+      <label for="myRules">필터 규칙 (비서에게 전할 요청)</label>
+      <textarea id="myRules" placeholder="예: 광고성 연락은 거절하고, 급한 용건만 요약해 주세요."></textarea>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button onclick="createOrUpdateMyCard()">내 명함 생성 / 저장</button>
+        <button class="secondary" onclick="copyInviteText()">초대장 복사</button>
+      </div>
+
+      <div class="qr-box" id="qrContainer" style="display:none;">
+        <div id="qrcode"></div>
+        <div class="mono-box" id="myCardJsonBox"></div>
+      </div>
+      <div class="status-text" id="myStatus"></div>
+    </section>
+
+    <!-- 2. 지인 명함 등록 및 단톡방(그룹) 지원 -->
+    <section class="card">
+      <h2>2. 지인 명함 / 그룹 등록</h2>
+      <label for="friendCardInput">지인의 명함 JSON 붙여넣기</label>
+      <textarea id="friendCardInput" placeholder='{"name":"이영희","npub":"npub1...","manual":"..."}'></textarea>
+      <button onclick="addContactFromInput()">연락처에 등록</button>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+
+      <label for="groupNameInput">그룹(단톡방) 공유키 등록 (선택)</label>
+      <input id="groupNameInput" placeholder="그룹 이름 (예: 가족 단톡방)" />
+      <input id="groupKeyInput" placeholder="그룹 공유 비밀키(nsec 또는 64자 hex)" style="margin-top:6px;" />
+      <button class="secondary" onclick="addGroupRoom()">그룹 방 등록</button>
+
+      <div id="contactList" style="margin-top:12px;"></div>
+    </section>
+
+    <!-- 3. 암호화 안부 편지 보내기 -->
+    <section class="card full-width">
+      <h2>3. 안부 편지 보내기 (종단간 암호화)</h2>
+      <div style="display:grid; grid-template-columns: 1fr 2fr; gap:12px;">
+        <div>
+          <label for="recipientSelect">받는 분 / 그룹 선택</label>
+          <select id="recipientSelect"></select>
+        </div>
+        <div>
+          <label for="msgIntent">용건 (한 줄 요약)</label>
+          <input id="msgIntent" placeholder="예: 이번 주말 식사 일정 문의" />
+        </div>
+      </div>
+      <label for="msgSummary">전달할 내용</label>
+      <textarea id="msgSummary" placeholder="비서가 정중하게 다듬은 내용을 입력하세요."></textarea>
+      <button onclick="sendEncryptedMessage()">공용 릴레이 3곳으로 전송</button>
+      <div class="status-text" id="sendStatus"></div>
+    </section>
+
+    <!-- 4. 웹 우체통 확인 (복호화 브리핑) -->
+    <section class="card full-width">
+      <h2>4. 내 우체통 확인하기</h2>
+      <button onclick="checkInbox()">우체통 새로고침 (릴레이 3곳 조회)</button>
+      <div class="status-text" id="inboxStatus"></div>
+      <div id="inboxList"></div>
+    </section>
+  </main>
+
+  <script>
+    // 공용 Nostr 릴레이 3곳
+    const RELAYS = [
+      "wss://relay.damus.io",
+      "wss://nos.lol",
+      "wss://relay.snort.social"
+    ];
+
+    // localStorage 키
+    const STORAGE_MY_CARD = "agent_pouch_my_card";
+    const STORAGE_CONTACTS = "agent_pouch_contacts";
+    const STORAGE_GROUPS = "agent_pouch_groups";
+
+    // guide.md 기본 URL (현재 페이지 기준 자동 계산)
+    function getManualUrl() {
+      const base = window.location.href.split("?")[0].replace(/index\.html$/, "");
+      return base.startsWith("http") ? base + "guide.md" : "https://example.com/guide.md";
+    }
+
+    // 페이지 로드 시 저장된 데이터 복원
+    window.addEventListener("DOMContentLoaded", () => {
+      renderMyCard();
+      renderContacts();
+    });
+
+    // 1. 내 명함 생성 및 저장
+    function createOrUpdateMyCard() {
+      const name = document.getElementById("myName").value.trim();
+      const bio = document.getElementById("myBio").value.trim();
+      const schedule = document.getElementById("mySchedule").value.trim();
+      const rules = document.getElementById("myRules").value.trim();
+
+      if (!name) {
+        alert("이름 또는 별명을 입력해 주세요.");
+        return;
+      }
+
+      let saved = JSON.parse(localStorage.getItem(STORAGE_MY_CARD) || "null");
+      let skHex, npub, nsec;
+
+      if (saved && saved.skHex) {
+        // 기존 키 쌍 유지
+        skHex = saved.skHex;
+        npub = saved.npub;
+        nsec = saved.nsec;
+      } else {
+        // 새 secp256k1 키 쌍 생성
+        const skBytes = window.NostrTools.generateSecretKey();
+        skHex = bytesToHex(skBytes);
+        const pkHex = window.NostrTools.getPublicKey(skBytes);
+        npub = window.NostrTools.nip19.npubEncode(pkHex);
+        nsec = window.NostrTools.nip19.nsecEncode(skBytes);
+      }
+
+      const cardData = {
+        version: "1.0",
+        name,
+        bio,
+        schedule,
+        rules,
+        npub,
+        manual: getManualUrl()
+      };
+
+      localStorage.setItem(STORAGE_MY_CARD, JSON.stringify({ ...cardData, skHex, nsec }));
+      renderMyCard();
+      document.getElementById("myStatus").textContent = "내 명함이 브라우저에 안전하게 저장되었습니다.";
+    }
+
+    function renderMyCard() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_MY_CARD) || "null");
+      if (!saved) return;
+
+      document.getElementById("myName").value = saved.name || "";
+      document.getElementById("myBio").value = saved.bio || "";
+      document.getElementById("mySchedule").value = saved.schedule || "";
+      document.getElementById("myRules").value = saved.rules || "";
+
+      const publicCard = {
+        version: saved.version,
+        name: saved.name,
+        bio: saved.bio,
+        schedule: saved.schedule,
+        rules: saved.rules,
+        npub: saved.npub,
+        manual: saved.manual
+      };
+
+      const jsonStr = JSON.stringify(publicCard, null, 2);
+      document.getElementById("myCardJsonBox").textContent = jsonStr;
+      document.getElementById("qrContainer").style.display = "flex";
+
+      const qrEl = document.getElementById("qrcode");
+      qrEl.innerHTML = "";
+      try {
+        // UTF-8 한글 인코딩 지원 설정
+        window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs["UTF-8"];
+        const qr = window.qrcode(0, "M");
+        qr.addData(JSON.stringify(publicCard));
+        qr.make();
+        qrEl.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2 });
+      } catch (err) {
+        qrEl.textContent = "QR 생성 오류: " + err.message;
+      }
+    }
+
+    function copyInviteText() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_MY_CARD) || "null");
+      if (!saved) {
+        alert("먼저 내 명함을 생성해 주세요.");
+        return;
+      }
+      const publicCard = {
+        version: saved.version,
+        name: saved.name,
+        bio: saved.bio,
+        schedule: saved.schedule,
+        rules: saved.rules,
+        npub: saved.npub,
+        manual: saved.manual
+      };
+      const text = `[Agent-Pouch 초대장]\n안녕하세요! ${saved.name}님의 비동기 AI 비서 우체통 명함입니다.\n아래 명함을 우체통에 등록해 주세요:\n\n${JSON.stringify(publicCard)}`;
+      navigator.clipboard.writeText(text).then(() => {
+        alert("초대장 텍스트가 클립보드에 복사되었습니다.");
+      });
+    }
+
+    // 2. 지인 명함 및 그룹 등록
+    function addContactFromInput() {
+      const raw = document.getElementById("friendCardInput").value.trim();
+      if (!raw) return;
+      try {
+        const card = JSON.parse(raw);
+        if (!card.name || !card.npub) {
+          alert("올바른 명함 JSON이 아닙니다. (name, npub 필수)");
+          return;
+        }
+        const contacts = JSON.parse(localStorage.getItem(STORAGE_CONTACTS) || "[]");
+        const idx = contacts.findIndex(c => c.npub === card.npub);
+        if (idx >= 0) contacts[idx] = card;
+        else contacts.push(card);
+
+        localStorage.setItem(STORAGE_CONTACTS, JSON.stringify(contacts));
+        document.getElementById("friendCardInput").value = "";
+        renderContacts();
+      } catch (e) {
+        alert("JSON 형식을 확인해 주세요: " + e.message);
+      }
+    }
+
+    function addGroupRoom() {
+      const name = document.getElementById("groupNameInput").value.trim();
+      const keyRaw = document.getElementById("groupKeyInput").value.trim();
+      if (!name || !keyRaw) {
+        alert("그룹 이름과 공유 비밀키를 입력해 주세요.");
+        return;
+      }
+      try {
+        let skHex = keyRaw;
+        if (keyRaw.startsWith("nsec")) {
+          const decoded = window.NostrTools.nip19.decode(keyRaw);
+          skHex = bytesToHex(decoded.data);
+        }
+        const pkHex = window.NostrTools.getPublicKey(hexToBytes(skHex));
+        const npub = window.NostrTools.nip19.npubEncode(pkHex);
+
+        const groups = JSON.parse(localStorage.getItem(STORAGE_GROUPS) || "[]");
+        groups.push({ name, skHex, npub, isGroup: true });
+        localStorage.setItem(STORAGE_GROUPS, JSON.stringify(groups));
+
+        document.getElementById("groupNameInput").value = "";
+        document.getElementById("groupKeyInput").value = "";
+        renderContacts();
+      } catch (e) {
+        alert("그룹 키 형식이 올바르지 않습니다: " + e.message);
+      }
+    }
+
+    function renderContacts() {
+      const contacts = JSON.parse(localStorage.getItem(STORAGE_CONTACTS) || "[]");
+      const groups = JSON.parse(localStorage.getItem(STORAGE_GROUPS) || "[]");
+      const listEl = document.getElementById("contactList");
+      const selectEl = document.getElementById("recipientSelect");
+
+      listEl.innerHTML = "";
+      selectEl.innerHTML = "";
+
+      [...contacts, ...groups].forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "contact-item";
+        div.innerHTML = `<span>${item.isGroup ? "👥 [그룹] " : "👤 "}${item.name}</span><span style="color:var(--muted);font-size:0.78rem;">${item.npub.slice(0, 14)}...</span>`;
+        listEl.appendChild(div);
+
+        const opt = document.createElement("option");
+        opt.value = item.npub;
+        opt.textContent = (item.isGroup ? "[그룹] " : "") + item.name;
+        selectEl.appendChild(opt);
+      });
+    }
+
+    // 3. 암호화 메시지 전송 (NIP-04)
+    async function sendEncryptedMessage() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_MY_CARD) || "null");
+      if (!saved || !saved.skHex) {
+        alert("먼저 내 명함을 생성해 주세요.");
+        return;
+      }
+      const targetNpub = document.getElementById("recipientSelect").value;
+      const intent = document.getElementById("msgIntent").value.trim();
+      const summary = document.getElementById("msgSummary").value.trim();
+
+      if (!targetNpub || !summary) {
+        alert("받는 분과 전달할 내용을 입력해 주세요.");
+        return;
+      }
+
+      const statusEl = document.getElementById("sendStatus");
+      statusEl.textContent = "암호화 및 릴레이 전송 중...";
+
+      try {
+        const targetPkHex = window.NostrTools.nip19.decode(targetNpub).data;
+        const payload = JSON.stringify({
+          from: saved.name,
+          intent: intent || "안부 편지",
+          summary,
+          sent_at: new Date().toISOString()
+        });
+
+        const encrypted = await window.NostrTools.nip04.encrypt(saved.skHex, targetPkHex, payload);
+        const eventTemplate = {
+          kind: 4,
+          created_at: Math.floor(Date.now() / 1000),
+          tags: [["p", targetPkHex]],
+          content: encrypted
+        };
+        const signedEvent = window.NostrTools.finalizeEvent(eventTemplate, hexToBytes(saved.skHex));
+
+        const pool = new window.NostrTools.SimplePool();
+        await Promise.any(pool.publish(RELAYS, signedEvent));
+        pool.close(RELAYS);
+
+        statusEl.textContent = "✅ 공용 릴레이로 암호화된 편지를 성공적으로 보냈습니다.";
+        document.getElementById("msgIntent").value = "";
+        document.getElementById("msgSummary").value = "";
+      } catch (e) {
+        statusEl.textContent = "❌ 전송 중 오류가 발생했습니다: " + e.message;
+      }
+    }
+
+    // 4. 우체통 확인 및 복호화
+    async function checkInbox() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_MY_CARD) || "null");
+      if (!saved || !saved.skHex) {
+        alert("먼저 내 명함을 생성해 주세요.");
+        return;
+      }
+      const statusEl = document.getElementById("inboxStatus");
+      const listEl = document.getElementById("inboxList");
+      statusEl.textContent = "공용 릴레이 3곳에서 편지를 가져오는 중...";
+      listEl.innerHTML = "";
+
+      try {
+        const myPkHex = window.NostrTools.getPublicKey(hexToBytes(saved.skHex));
+        const groups = JSON.parse(localStorage.getItem(STORAGE_GROUPS) || "[]");
+        const targetPubkeys = [myPkHex, ...groups.map(g => window.NostrTools.nip19.decode(g.npub).data)];
+
+        const pool = new window.NostrTools.SimplePool();
+        const events = await pool.querySync(RELAYS, {
+          kinds: [4],
+          "#p": targetPubkeys,
+          limit: 20
+        });
+        pool.close(RELAYS);
+
+        if (!events.length) {
+          statusEl.textContent = "새로 도착한 편지가 없습니다.";
+          return;
+        }
+
+        // 최신순 정렬
+        events.sort((a, b) => b.created_at - a.created_at);
+        let rendered = 0;
+
+        for (const ev of events) {
+          const pTag = ev.tags.find(t => t[0] === "p")?.[1];
+          let decKey = saved.skHex;
+          let roomLabel = "1:1 편지";
+
+          if (pTag !== myPkHex) {
+            const grp = groups.find(g => window.NostrTools.nip19.decode(g.npub).data === pTag);
+            if (grp) {
+              decKey = grp.skHex;
+              roomLabel = `그룹: ${grp.name}`;
+            }
+          }
+
+          try {
+            const plain = await window.NostrTools.nip04.decrypt(decKey, ev.pubkey, ev.content);
+            let parsed;
+            try { parsed = JSON.parse(plain); } catch { parsed = { from: "알 수 없음", intent: "소식", summary: plain }; }
+
+            const div = document.createElement("div");
+            div.className = "msg-item";
+            const kstTime = new Date(ev.created_at * 1000).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
+            div.innerHTML = `
+              <div class="msg-meta">
+                <span><strong>${parsed.from || "지인"}</strong> · ${roomLabel}</span>
+                <span>${kstTime}</span>
+              </div>
+              <div><strong>용건:</strong> ${parsed.intent || "-"}</div>
+              <div style="margin-top:4px;">${parsed.summary || ""}</div>
+            `;
+            listEl.appendChild(div);
+            rendered++;
+          } catch {
+            // 복호화 불가 이벤트는 건너뜀
+          }
+        }
+        statusEl.textContent = `총 ${rendered}건의 편지를 확인했습니다.`;
+      } catch (e) {
+        statusEl.textContent = "❌ 우체통 조회 실패: " + e.message;
+      }
+    }
+
+    // 유틸리티: 바이트 <-> Hex 변환
+    function bytesToHex(bytes) {
+      return Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+    function hexToBytes(hex) {
+      const arr = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < arr.length; i++) {
+        arr[i] = parseInt(hex.substr(i * 2, 2), 16);
+      }
+      return arr;
+    }
+  </script>
+</body>
+</html>

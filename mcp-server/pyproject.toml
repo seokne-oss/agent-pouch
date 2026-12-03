@@ -1,0 +1,14 @@
+[project]
+name = "agent-pouch-mcp"
+version = "0.1.0"
+description = "무서버 P2P AI 비서 우체통(Agent-Pouch)용 Python FastMCP 서버"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.0.0",
+    "nostr-sdk>=0.35.0",
+    "qrcode>=7.4.2",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
