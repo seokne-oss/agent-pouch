@@ -256,8 +256,8 @@
 
     // guide.md 기본 URL (현재 페이지 기준 자동 계산)
     function getManualUrl() {
-      const base = window.location.href.split("?")[0].replace(/index\.html$/, "");
-      return base.startsWith("http") ? base + "guide.md" : "https://example.com/guide.md";
+      const base = window.location.href.split("?")[0].replace(/index\.html$/, "").trim();
+      return (base.startsWith("http") ? base + "guide.md" : "https://example.com/guide.md").trim();
     }
 
     // 페이지 로드 시 저장된 데이터 복원
@@ -321,12 +321,12 @@
 
       const publicCard = {
         version: saved.version,
-        name: saved.name,
-        bio: saved.bio,
-        schedule: saved.schedule,
-        rules: saved.rules,
-        npub: saved.npub,
-        manual: saved.manual
+        name: (saved.name || "").trim(),
+        bio: (saved.bio || "").trim(),
+        schedule: (saved.schedule || "").trim(),
+        rules: (saved.rules || "").trim(),
+        npub: (saved.npub || "").trim(),
+        manual: (saved.manual || "").trim()
       };
 
       const jsonStr = JSON.stringify(publicCard, null, 2);
@@ -355,12 +355,12 @@
       }
       const publicCard = {
         version: saved.version,
-        name: saved.name,
-        bio: saved.bio,
-        schedule: saved.schedule,
-        rules: saved.rules,
-        npub: saved.npub,
-        manual: saved.manual
+        name: (saved.name || "").trim(),
+        bio: (saved.bio || "").trim(),
+        schedule: (saved.schedule || "").trim(),
+        rules: (saved.rules || "").trim(),
+        npub: (saved.npub || "").trim(),
+        manual: (saved.manual || "").trim()
       };
       const text = `[Agent-Pouch 초대장]\n안녕하세요! ${saved.name}님의 비동기 AI 비서 우체통 명함입니다.\n아래 명함을 우체통에 등록해 주세요:\n\n${JSON.stringify(publicCard)}`;
       navigator.clipboard.writeText(text).then(() => {
