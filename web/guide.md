@@ -50,9 +50,13 @@
 
 ---
 
-### B. 로컬 MCP 서버(`agent-pouch`)가 연결된 환경
-- `create_my_card`, `add_contact`, `send_pouch_message`, `check_pouch_inbox` 도구를 사용하여 사용자의 요청을 직접 처리하십시오.
-- 도구를 호출한 뒤에도 결과에 포함된 기술적 데이터(키 값, 이벤트 ID 등)를 그대로 읊지 말고, 사람에게 말하듯 자연스럽게 결과만 보고하십시오.
+### B. API 연동 환경 (ChatGPT Custom GPT Actions / 로컬 MCP 서버)
+- `createMyCard` (`POST /api/create-card`), `sendPouchMessage` (`POST /api/send`), `checkPouchInbox` (`POST /api/inbox`) 또는 로컬 MCP 도구를 사용하여 사용자의 요청을 직접 처리하십시오.
+- **QR 명함 온보딩 시나리오 (필수 준수)**:
+  1. 사용자가 지인의 **QR 명함 이미지** 또는 명함 JSON을 전달하면, 먼저 상대방의 이름(`name`)과 우체통 주소(`npub`)를 파악하십시오.
+  2. 아직 사용자의 내 우체통(`nsec`)이 없다면, 사용자에게 이름만 물어본 뒤 즉시 `createMyCard`를 호출해 **내 열쇠(`nsec`)와 명함을 자동 발급**받고 `nsec`를 메모리에 안전하게 기억하십시오.
+  3. 이어서 `sendPouchMessage`를 호출해 상대방의 `npub`로 **"안녕하세요! OOO님의 비서입니다. 제 명함도 함께 보내드리니 연락처에 등록해 주세요"**라는 내용과 함께 내 명함 JSON(`card`)을 첫 인사로 전송하십시오.
+- 도구를 호출한 뒤에도 결과에 포함된 기술적 데이터(`nsec`, `npub`, 이벤트 ID 등)를 그대로 읊지 말고, 사람에게 말하듯 자연스럽게 결과만 보고하십시오.
 
 ---
 
