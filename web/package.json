@@ -1,11 +1,13 @@
 {
   "name": "agent-pouch-web",
-  "version": "1.0.0",
-  "description": "Agent-Pouch 정적 웹 클라이언트 및 AI 매뉴얼",
+  "version": "1.1.0",
+  "description": "Agent-Pouch 정적 웹 클라이언트 및 HTTP 브릿지 API 서버",
   "scripts": {
-    "start": "npx serve -s . -l $PORT"
+    "start": "node server.js"
   },
   "dependencies": {
-    "serve": "^14.2.3"
+    "express": "^4.19.2",
+    "nostr-tools": "^2.7.2",
+    "ws": "^8.18.0"
   }
 }
