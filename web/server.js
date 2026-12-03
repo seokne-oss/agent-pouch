@@ -4,6 +4,7 @@ const WebSocket = require("ws");
 const {
   SimplePool,
   useWebSocketImplementation,
+  generateSecretKey,
   getPublicKey,
   finalizeEvent,
   nip04,
@@ -52,6 +53,44 @@ function bytesToHex(bytes) {
 // 1. 서버 상태 확인
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", service: "agent-pouch-bridge", relays: RELAYS });
+});
+
+// 1-1. 새 우체통(키 쌍 및 명함) 자동 발급 (POST /api/create-card)
+app.post("/api/create-card", (req, res) => {
+  try {
+    const { name, bio = "", schedule = "", rules = "" } = req.body || {};
+    if (!name || typeof name !== "string") {
+      return res.status(400).json({ error: "이름(name)은 필수입니다." });
+    }
+
+    const skBytes = generateSecretKey();
+    const pkHex = getPublicKey(skBytes);
+    const nsec = nip19.nsecEncode(skBytes);
+    const npub = nip19.npubEncode(pkHex);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+    const host = req.headers["x-forwarded-host"] || req.get("host");
+    const manualUrl = `${protocol}://${host}/guide.md`;
+
+    const card = {
+      version: "1.0",
+      name: name.trim(),
+      bio: bio.trim(),
+      schedule: schedule.trim(),
+      rules: rules.trim(),
+      npub,
+      manual: manualUrl,
+    };
+
+    res.json({
+      nsec,
+      card,
+      instruction:
+        "AI 비서는 이 nsec 값을 자신의 메모리에 안전하게 기억하고, 사용자에게는 nsec를 노출하지 말고 card 정보만 안내하세요.",
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // 2. 우체통 수신함 조회 (POST /api/inbox)
@@ -165,6 +204,32 @@ app.get("/openapi.json", (req, res) => {
     },
     servers: [{ url: baseUrl }],
     paths: {
+      "/api/create-card": {
+        post: {
+          operationId: "createMyCard",
+          summary: "새 우체통(키 쌍 및 명함) 자동 발급",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name"],
+                  properties: {
+                    name: { type: "string", description: "사용자 이름 또는 별명" },
+                    bio: { type: "string", description: "한 줄 소개" },
+                    schedule: { type: "string", description: "선호 브리핑 시간" },
+                    rules: { type: "string", description: "필터링 규칙" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: "발급된 nsec(AI 메모리 저장용)와 공개 명함(card) 반환" },
+          },
+        },
+      },
       "/api/inbox": {
         post: {
           operationId: "checkPouchInbox",
