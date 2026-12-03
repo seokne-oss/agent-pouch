@@ -1,9 +1,8 @@
 const express = require("express");
 const path = require("path");
 const WebSocket = require("ws");
+const { SimplePool, useWebSocketImplementation } = require("nostr-tools/pool");
 const {
-  SimplePool,
-  useWebSocketImplementation,
   generateSecretKey,
   getPublicKey,
   finalizeEvent,
@@ -12,6 +11,7 @@ const {
 } = require("nostr-tools");
 
 // Node.js 환경에서 nostr-tools가 WebSocket을 사용할 수 있도록 설정
+global.WebSocket = WebSocket;
 useWebSocketImplementation(WebSocket);
 
 const app = express();
@@ -25,7 +25,14 @@ const RELAYS = [
 ];
 
 app.use(express.json());
-// 정적 파일(index.html, guide.md 등) 서빙
+
+// guide.md UTF-8 마크다운 명시적 서빙
+app.get("/guide.md", (req, res) => {
+  res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+  res.sendFile(path.join(__dirname, "guide.md"));
+});
+
+// 정적 파일(index.html 등) 서빙
 app.use(express.static(path.join(__dirname)));
 
 /**
