@@ -228,14 +228,14 @@
       </div>
       <label for="msgSummary">전달할 내용</label>
       <textarea id="msgSummary" placeholder="비서가 정중하게 다듬은 내용을 입력하세요."></textarea>
-      <button onclick="sendEncryptedMessage()">공용 릴레이 3곳으로 전송</button>
+      <button onclick="sendEncryptedMessage()">전용·공용 릴레이 4곳으로 전송</button>
       <div class="status-text" id="sendStatus"></div>
     </section>
 
     <!-- 4. 웹 우체통 확인 (복호화 브리핑) -->
     <section class="card full-width">
       <h2>4. 내 우체통 확인하기</h2>
-      <button onclick="checkInbox()">우체통 새로고침 (릴레이 3곳 조회)</button>
+      <button onclick="checkInbox()">우체통 새로고침 (전용·공용 릴레이 4곳 조회)</button>
       <div class="status-text" id="inboxStatus"></div>
       <div id="inboxList"></div>
     </section>
@@ -487,7 +487,7 @@
         await Promise.any(pool.publish(RELAYS, signedEvent));
         pool.close(RELAYS);
 
-        statusEl.textContent = "✅ 공용 릴레이로 암호화된 편지를 성공적으로 보냈습니다.";
+        statusEl.textContent = "✅ 전용·공용 릴레이(4곳)로 암호화된 편지를 성공적으로 보냈습니다.";
         document.getElementById("msgIntent").value = "";
         document.getElementById("msgSummary").value = "";
       } catch (e) {
@@ -504,7 +504,7 @@
       }
       const statusEl = document.getElementById("inboxStatus");
       const listEl = document.getElementById("inboxList");
-      statusEl.textContent = "공용 릴레이 3곳에서 편지를 가져오는 중...";
+      statusEl.textContent = "전용·공용 릴레이 4곳에서 편지를 가져오는 중...";
       listEl.innerHTML = "";
 
       try {
