@@ -23,8 +23,9 @@ from nostr_sdk import (
     nip04_encrypt,
 )
 
-# 공용 Nostr 릴레이 3곳
+# 전용 Nostr 릴레이 + 공용 Nostr 릴레이 3곳
 DEFAULT_RELAYS = [
+    "wss://agent-pouch-production.up.railway.app",
     "wss://relay.damus.io",
     "wss://nos.lol",
     "wss://relay.snort.social",
@@ -37,8 +38,8 @@ KST = timezone(timedelta(hours=9))
 CONFIG_DIR = Path.home() / ".agent-pouch"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
-# 기본 AI 매뉴얼 URL (GitHub Pages 등 배포 주소로 변경 가능)
-DEFAULT_MANUAL_URL = "https://example.com/guide.md"
+# 기본 AI 매뉴얼 URL (Railway 배포 주소)
+DEFAULT_MANUAL_URL = "https://agent-pouch-production.up.railway.app/guide.md"
 
 
 def _load_config() -> Dict[str, Any]:

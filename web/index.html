@@ -242,8 +242,13 @@
   </main>
 
   <script>
-    // 공용 Nostr 릴레이 3곳
+    // 전용 릴레이(현재 호스트) + 공용 Nostr 릴레이 3곳
+    const SELF_RELAY = window.location.protocol.startsWith("http")
+      ? (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host
+      : "wss://agent-pouch-production.up.railway.app";
+
     const RELAYS = [
+      SELF_RELAY,
       "wss://relay.damus.io",
       "wss://nos.lol",
       "wss://relay.snort.social"

@@ -1,13 +1,14 @@
 {
   "name": "agent-pouch-web",
-  "version": "1.1.0",
-  "description": "Agent-Pouch 정적 웹 클라이언트 및 HTTP 브릿지 API 서버",
+  "version": "1.2.0",
+  "description": "Agent-Pouch 정적 웹 클라이언트, HTTP 브릿지 API 및 Postgres 기반 전용 Nostr 릴레이 서버",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "express": "^4.19.2",
     "nostr-tools": "^2.7.2",
+    "pg": "^8.13.1",
     "ws": "^8.18.0"
   }
 }

@@ -1,3 +1,4 @@
+const http = require("http");
 const express = require("express");
 const path = require("path");
 const WebSocket = require("ws");
@@ -9,6 +10,13 @@ const {
   nip04,
   nip19,
 } = require("nostr-tools");
+const {
+  initRelayStorage,
+  attachNostrRelay,
+  saveEvent,
+  queryEvents,
+  getRelayStats,
+} = require("./relay");
 
 // Node.js 환경에서 nostr-tools가 WebSocket을 사용할 수 있도록 설정
 global.WebSocket = WebSocket;
@@ -17,14 +25,28 @@ useWebSocketImplementation(WebSocket);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// 공용 Nostr 릴레이 3곳
-const RELAYS = [
+// 외부 백업 공용 Nostr 릴레이 3곳 (내부 Postgres 릴레이와 병행 사용)
+const PUBLIC_RELAYS = [
   "wss://relay.damus.io",
   "wss://nos.lol",
   "wss://relay.snort.social",
 ];
 
 app.use(express.json());
+
+// NIP-11 릴레이 정보 요청(Accept: application/nostr+json) 처리
+app.get("/", (req, res, next) => {
+  if (req.headers.accept && req.headers.accept.includes("application/nostr+json")) {
+    return res.json({
+      name: "Agent-Pouch Dedicated Relay",
+      description: "무서버 P2P AI 비서 우체통(Agent-Pouch) 전용 PostgreSQL Nostr 릴레이",
+      supported_nips: [1, 4, 11],
+      software: "agent-pouch-relay",
+      version: "1.2.0",
+    });
+  }
+  return next();
+});
 
 // guide.md UTF-8 마크다운 명시적 서빙
 app.get("/guide.md", (req, res) => {
@@ -57,9 +79,19 @@ function bytesToHex(bytes) {
   return Buffer.from(bytes).toString("hex");
 }
 
-// 1. 서버 상태 확인
-app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", service: "agent-pouch-bridge", relays: RELAYS });
+// 1. 서버 및 DB/릴레이 상태 확인
+app.get("/api/health", async (req, res) => {
+  try {
+    const stats = await getRelayStats();
+    res.json({
+      status: "ok",
+      service: "agent-pouch-bridge-and-relay",
+      relay: stats,
+      public_relays: PUBLIC_RELAYS,
+    });
+  } catch (err) {
+    res.status(500).json({ status: "error", error: err.message });
+  }
 });
 
 // 1-1. 새 우체통(키 쌍 및 명함) 자동 발급 (POST /api/create-card)
@@ -100,23 +132,40 @@ app.post("/api/create-card", (req, res) => {
   }
 });
 
-// 2. 우체통 수신함 조회 (POST /api/inbox)
+// 2. 우체통 수신함 조회 (POST /api/inbox) - 내부 Postgres DB + 공용 릴레이 병합 조회
 app.post("/api/inbox", async (req, res) => {
   try {
     const { nsec, limit = 10 } = req.body || {};
     const skBytes = parseSecretKey(nsec);
     const skHex = bytesToHex(skBytes);
     const myPkHex = getPublicKey(skBytes);
+    const queryLimit = Math.min(Number(limit) || 10, 50);
 
-    const pool = new SimplePool();
-    const events = await pool.querySync(RELAYS, {
-      kinds: [4],
-      "#p": [myPkHex],
-      limit: Math.min(Number(limit) || 10, 50),
-    });
-    pool.close(RELAYS);
+    // 1) 자체 Postgres 릴레이 저장소 조회
+    const localEvents = await queryEvents([{ kinds: [4], "#p": [myPkHex], limit: queryLimit }]);
 
-    events.sort((a, b) => b.created_at - a.created_at);
+    // 2) 공용 릴레이 3곳도 병행 조회 (외부 클라이언트와의 호환 유지)
+    let publicEvents = [];
+    try {
+      const pool = new SimplePool();
+      publicEvents = await pool.querySync(PUBLIC_RELAYS, {
+        kinds: [4],
+        "#p": [myPkHex],
+        limit: queryLimit,
+      });
+      pool.close(PUBLIC_RELAYS);
+    } catch {
+      // 공용 릴레이 일시 오류 시 자체 DB 결과만 사용
+    }
+
+    // 중복 제거 및 최신순 정렬
+    const mergedMap = new Map();
+    for (const ev of [...localEvents, ...publicEvents]) {
+      mergedMap.set(ev.id, ev);
+    }
+    const events = Array.from(mergedMap.values())
+      .sort((a, b) => b.created_at - a.created_at)
+      .slice(0, queryLimit);
 
     const messages = [];
     for (const ev of events) {
@@ -150,7 +199,7 @@ app.post("/api/inbox", async (req, res) => {
   }
 });
 
-// 3. 암호화 메시지 전송 (POST /api/send)
+// 3. 암호화 메시지 전송 (POST /api/send) - 자체 Postgres 저장 + 공용 릴레이 동시 발행
 app.post("/api/send", async (req, res) => {
   try {
     const { nsec, targetNpub, from = "지인", intent = "안부 편지", summary } = req.body || {};
@@ -182,14 +231,22 @@ app.post("/api/send", async (req, res) => {
       skBytes
     );
 
-    const pool = new SimplePool();
-    await Promise.any(pool.publish(RELAYS, signedEvent));
-    pool.close(RELAYS);
+    // 1) 자체 Postgres 릴레이에 즉시 영구 저장
+    await saveEvent(signedEvent);
+
+    // 2) 공용 릴레이에도 백업 발행 (실패해도 자체 저장소는 성공 처리)
+    try {
+      const pool = new SimplePool();
+      await Promise.any(pool.publish(PUBLIC_RELAYS, signedEvent));
+      pool.close(PUBLIC_RELAYS);
+    } catch {
+      // 공용 릴레이 발행 지연 시 무시
+    }
 
     res.json({
       status: "sent",
       event_id: signedEvent.id,
-      relays: RELAYS,
+      relays: ["self-postgres-relay", ...PUBLIC_RELAYS],
     });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -207,7 +264,7 @@ app.get("/openapi.json", (req, res) => {
     info: {
       title: "Agent-Pouch API",
       description: "무서버 P2P AI 비서 우체통(Nostr) 송수신 브릿지 API",
-      version: "1.1.0",
+      version: "1.2.0",
     },
     servers: [{ url: baseUrl }],
     paths: {
@@ -292,6 +349,16 @@ app.get("/openapi.json", (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Agent-Pouch 서버가 포트 ${PORT}에서 실행 중입니다.`);
-});
+// HTTP 서버 생성 후 WebSocket Nostr 릴레이 마운트
+const server = http.createServer(app);
+attachNostrRelay(server);
+
+initRelayStorage()
+  .catch((err) => {
+    console.error("[Relay] DB 초기화 오류 (인메모리 모드로 계속 실행):", err.message);
+  })
+  .finally(() => {
+    server.listen(PORT, () => {
+      console.log(`Agent-Pouch 서버 및 전용 Nostr 릴레이가 포트 ${PORT}에서 실행 중입니다.`);
+    });
+  });
